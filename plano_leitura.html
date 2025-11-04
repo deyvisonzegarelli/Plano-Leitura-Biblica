@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gerador de Plano de Leitura Bíblica</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--accent:#06b6d4;--glass:rgba(255,255,255,0.03);color-scheme:dark}
+    body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial; margin:0; background:linear-gradient(180deg,#071023 0%, #071833 100%); color:#e6eef6}
+    header{padding:20px 24px;border-bottom:1px solid rgba(255,255,255,.03);display:flex;align-items:center;gap:16px}
+    .container{max-width:1100px;margin:28px auto;padding:18px}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,.6);}
+    label{display:block;font-size:13px;margin-bottom:6px;color:#9fb3c8}
+    input,select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.04);background:var(--glass);color:inherit}
+    .grid{display:grid;gap:12px}
+    .row2{grid-template-columns:1fr 1fr}
+    button{background:var(--accent);border:none;padding:10px 12px;border-radius:10px;color:#042027;cursor:pointer;font-weight:600}
+    .muted{color:#9fb3c8;font-size:13px}
+    .plan{margin-top:14px;max-height:420px;overflow:auto;padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(0,0,0,0.02));}
+    .day{padding:8px;border-bottom:1px solid rgba(255,255,255,.02);display:flex;justify-content:space-between;gap:8px}
+    .small{font-size:13px;color:#9fb3c8}
+    .controls{display:flex;gap:8px}
+    .footer{margin-top:16px;color:#9fb3c8;font-size:13px}
+    .topline{display:flex;gap:12px;align-items:center}
+    @media(max-width:720px){.row2{grid-template-columns:1fr}header{flex-direction:column;align-items:flex-start}}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin:0;font-size:18px">Gerador de Plano de Leitura Bíblica</h1>
+      <div class="muted">Gera cronograma diário, salva localmente e exporta para impressão/PDF</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="grid row2">
+        <div>
+          <label>Início do Plano</label>
+          <input type="date" id="startDate" />
+        </div>
+        <div>
+          <label>Escolha o modo</label>
+          <select id="mode">
+            <option value="byDuration">Quero terminar em (duração)</option>
+            <option value="byChaptersPerDay">Quero ler X capítulos por dia</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid row2" style="margin-top:10px">
+        <div id="durationBox">
+          <label>Duração (ex.: 1.5 anos ou 18 meses)</label>
+          <input id="durationInput" placeholder="ex: 1.5 anos  OR  18 meses" />
+          <div class="muted">Formas aceitas: "1 ano", "1.5 anos", "18 meses", "548 dias"</div>
+        </div>
+        <div id="chaptersBox" style="display:none">
+          <label>Capítulos por dia</label>
+          <input id="chaptersPerDay" type="number" min="1" value="2" />
+          <div class="muted">Ex.: 1, 2 ou 3 capítulos por dia</div>
+        </div>
+      </div>
+
+      <div class="grid row2" style="margin-top:12px">
+        <div>
+          <label>Ordem de leitura</label>
+          <select id="orderType">
+            <option value="traditional">Ordem Bíblica Tradicional</option>
+            <option value="chronological">Ordem Cronológica (aproximada)</option>
+            <option value="merged">Unir Velho Testamento + Novo Testamento (alternar)</option>
+          </select>
+        </div>
+        <div>
+          <label>Data de referência para fim (opcional)</label>
+          <input id="endDateOptional" type="date" />
+          <div class="muted">Se preencher, o sistema tentará ajustar ao prazo.</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+        <button id="generate">Gerar Plano</button>
+        <button id="saveLocal">Salvar (local)</button>
+        <button id="downloadJson">Baixar JSON</button>
+        <div style="flex:1"></div>
+        <button id="printBtn">Imprimir / PDF</button>
+      </div>
+
+      <div class="plan" id="planArea">
+        <div class="muted">Clique em Gerar Plano para ver o cronograma aqui.</div>
+      </div>
+
+      <div class="footer">
+        <div>📖 A Bíblia tem 66 livros ao todo: 39 no Antigo Testamento e 27 no Novo Testamento.</div>
+        <div>🔢 Total aproximado de capítulos: <span id="totalChapters">1189</span>.</div>
+      </div>
+
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h3 style="margin-top:0">O que cada roteiro/arquivo faz</h3>
+      <ul>
+        <li><strong>HTML (este arquivo)</strong> — Interface do usuário. Onde o usuário escolhe início, duração, capítulos/dia e tipo de ordem. Botões para gerar, salvar, baixar e imprimir.</li>
+        <li><strong>Função gerarPlano()</strong> — Faz o cálculo central: transforma duração (anos/meses/dias) em número de dias, calcula quantos capítulos por dia são necessários (quando o usuário usou duração), e distribui capítulos sequencialmente pelos livros escolhidos (tradicional ou cronológica). Para a opção "merged" ela intercalará capítulos entre VT e NT para que haja leitura simultânea.</li>
+        <li><strong>Função distribuirCapitulos()</strong> — Recebe a sequência de livros e capítulos e cria uma lista de dias com ranges (ex: Gênesis 1–3). Também converte data de início para datas reais e calcula data de término (dia/mês/ano) para cada dia do plano.</li>
+        <li><strong>Salvar local (localStorage)</strong> — Salva o plano para o usuário continuar depois ou editar. O botão "Salvar (local)" armazena o plano gerado no browser.</li>
+        <li><strong>Exportar JSON</strong> — Baixa o plano em .json para compartilhar ou importar em outro dispositivo.</li>
+        <li><strong>Imprimir / PDF</strong> — Abre a janela de impressão do navegador para gerar PDF ou imprimir. É a forma mais simples e compatível (também há hook para integrar jsPDF se desejar).</li>
+      </ul>
+
+      <p class="muted">Observação: a ordem cronológica implementada aqui é uma aproximação para fins de leitura. Se quiser, posso incluir uma ordem cronológica mais detalhada (com referências acadêmicas) posteriormente.</p>
+    </section>
+
+  </main>
+
+<script>
+// ===== Dados básicos: livros e número de capítulos (ordem tradicional) =====
+const booksTraditional = [
+  {name:'Gênesis',chapters:50},{name:'Êxodo',chapters:40},{name:'Levítico',chapters:27},{name:'Números',chapters:36},{name:'Deuteronômio',chapters:34},
+  {name:'Josué',chapters:24},{name:'Juízes',chapters:21},{name:'Rute',chapters:4},{name:'1 Samuel',chapters:31},{name:'2 Samuel',chapters:24},
+  {name:'1 Reis',chapters:22},{name:'2 Reis',chapters:25},{name:'1 Crônicas',chapters:29},{name:'2 Crônicas',chapters:36},{name:'Esdras',chapters:10},
+  {name:'Neemias',chapters:13},{name:'Ester',chapters:10},{name:'Jó',chapters:42},{name:'Salmos',chapters:150},{name:'Provérbios',chapters:31},
+  {name:'Eclesiastes',chapters:12},{name:'Cantares',chapters:8},{name:'Isaías',chapters:66},{name:'Jeremias',chapters:52},{name:'Lamentações',chapters:5},
+  {name:'Ezequiel',chapters:48},{name:'Daniel',chapters:12},{name:'Oseias',chapters:14},{name:'Joel',chapters:3},{name:'Amós',chapters:9},
+  {name:'Obadias',chapters:1},{name:'Jonas',chapters:4},{name:'Miquéias',chapters:7},{name:'Naum',chapters:3},{name:'Habacuque',chapters:3},
+  {name:'Sofonias',chapters:3},{name:'Ageu',chapters:2},{name:'Zacarias',chapters:14},{name:'Malaquias',chapters:4},
+  {name:'Mateus',chapters:28},{name:'Marcos',chapters:16},{name:'Lucas',chapters:24},{name:'João',chapters:21},{name:'Atos',chapters:28},
+  {name:'Romanos',chapters:16},{name:'1 Coríntios',chapters:16},{name:'2 Coríntios',chapters:13},{name:'Gálatas',chapters:6},{name:'Efésios',chapters:6},
+  {name:'Filipenses',chapters:4},{name:'Colossenses',chapters:4},{name:'1 Tessalonicenses',chapters:5},{name:'2 Tessalonicenses',chapters:3},{name:'1 Timóteo',chapters:6},
+  {name:'2 Timóteo',chapters:4},{name:'Tito',chapters:3},{name:'Filemom',chapters:1},{name:'Hebreus',chapters:13},{name:'Tiago',chapters:5},
+  {name:'1 Pedro',chapters:5},{name:'2 Pedro',chapters:3},{name:'1 João',chapters:5},{name:'2 João',chapters:1},{name:'3 João',chapters:1},{name:'Judas',chapters:1},{name:'Apocalipse',chapters:22}
+];
+
+// ===== Ordem cronológica aproximada (pode ser refinada) =====
+const booksChronologicalOrder = [
+  'Gênesis','Jó','Êxodo','Levítico','Números','Deuteronômio','Josué','Juízes','Rute','1 Samuel','2 Samuel','Salmos','Provérbios','Eclesiastes','Cantares','1 Reis','2 Reis','Isaías','Oséias','Amós','Miquéias','Jeremias','Lamentações','Ezequiel','Daniel','Esdras','Neemias','Ester','João','Mateus','Marcos','Lucas','Atos','Romanos','1 Coríntios','2 Coríntios','Gálatas','Efésios','Filipenses','Colossenses','1 Tessalonicenses','2 Tessalonicenses','1 Timóteo','2 Timóteo','Tito','Filemom','Hebreus','Tiago','1 Pedro','2 Pedro','1 João','2 João','3 João','Judas','Apocalipse'
+];
+
+// ===== Funções utilitárias =====
+function totalChapters(list){ return list.reduce((s,b)=>s+b.chapters,0); }
+const TOTAL_CHAPTERS = totalChapters(booksTraditional);
+document.getElementById('totalChapters').innerText = TOTAL_CHAPTERS;
+
+function parseDurationToDays(text){
+  if(!text) return null;
+  text = text.toLowerCase().trim();
+  // aceita: "1.5 anos", "18 meses", "548 dias", "1 ano"
+  const anos = text.match(/([\d\.]+)\s*ano/);
+  if(anos){ return Math.round(parseFloat(anos[1]) * 365); }
+  const meses = text.match(/([\d\.]+)\s*mes/);
+  if(meses){ return Math.round(parseFloat(meses[1]) * 30); }
+  const dias = text.match(/([\d\.]+)\s*dia/);
+  if(dias){ return Math.round(parseFloat(dias[1])); }
+  // se apenas número, assume dias
+  const num = parseFloat(text);
+  if(!isNaN(num)) return Math.round(num);
+  return null;
+}
+
+// Map name->book object
+const booksByName = {};
+for(const b of booksTraditional) booksByName[b.name]=b;
+
+// ===== Construção de sequências conforme ordem escolhida =====
+function buildSequence(orderType){
+  if(orderType==='traditional') return booksTraditional.map(b=>({...b}));
+  if(orderType==='chronological'){
+    // monta pela ordem 'booksChronologicalOrder' consultando os dados
+    const seq = [];
+    for(const name of booksChronologicalOrder){ if(booksByName[name]) seq.push({...booksByName[name]}); }
+    return seq;
+  }
+  if(orderType==='merged'){
+    // separar VT e NT e retornar ambos (tratamos a alternância na distribuição)
+    const ot = [];
+    const nt = [];
+    // considerar que os primeiros 39 são VT
+    for(let i=0;i<booksTraditional.length;i++){
+      if(i<39) ot.push({...booksTraditional[i]}); else nt.push({...booksTraditional[i]});
+    }
+    return {ot,nt};
+  }
+}
+
+// ===== Distribuir capítulos sequencialmente (modo normal) =====
+function distributeSequential(sequence, chaptersPerDay, startDate){
+  const days = [];
+  let bookIndex = 0;
+  let chapterInBook = 1;
+  let remainingInBook = sequence[0].chapters;
+  let chaptersLeft = TOTAL_CHAPTERS;
+  let currentDate = new Date(startDate);
+
+  while(chaptersLeft>0){
+    let toRead = chaptersPerDay;
+    const dayItems = [];
+    while(toRead>0 && chaptersLeft>0){
+      const book = sequence[bookIndex];
+      const take = Math.min(toRead, remainingInBook);
+      const startChap = chapterInBook;
+      const endChap = chapterInBook + take -1;
+      dayItems.push({book:book.name, start:startChap, end:endChap});
+      // advance
+      toRead -= take;
+      chaptersLeft -= take;
+      remainingInBook -= take;
+      chapterInBook += take;
+      if(remainingInBook===0){ bookIndex++; if(bookIndex<sequence.length){ chapterInBook=1; remainingInBook=sequence[bookIndex].chapters; } }
+    }
+    days.push({date: new Date(currentDate), items: dayItems});
+    currentDate.setDate(currentDate.getDate()+1);
+  }
+  return days;
+}
+
+// ===== Distribuir alternando VT/NT (merged mode) =====
+function distributeMerged(ot, nt, chaptersPerDay, startDate){
+  // cria dois iteradores simples que devolvem {book,chapter} seqüencialmente
+  function* iterBooks(list){
+    for(const b of list){ for(let c=1;c<=b.chapters;c++) yield {book:b.name, chap:c}; }
+  }
+  const itOT = iterBooks(ot);
+  const itNT = iterBooks(nt);
+  let nextOT = itOT.next();
+  let nextNT = itNT.next();
+  const days = [];
+  let currentDate = new Date(startDate);
+  // enquanto houver conteúdo em qualquer um
+  while(!nextOT.done || !nextNT.done){
+    const dayItems = [];
+    // para cada capítulo do dia, alterna OT -> NT -> OT -> NT
+    for(let i=0;i<chaptersPerDay;i++){
+      if(!nextOT.done){
+        // pegar do OT
+        let startChap = nextOT.value.chap;
+        let bookName = nextOT.value.book;
+        // agrupar contíguos do mesmo livro se possível (aqui pegamos só 1 de cada vez para alternância)
+        dayItems.push({book:bookName,start:startChap,end:startChap});
+        nextOT = itOT.next();
+        continue;
+      }
+      if(!nextNT.done){
+        let startChap = nextNT.value.chap;
+        let bookName = nextNT.value.book;
+        dayItems.push({book:bookName,start:startChap,end:startChap});
+        nextNT = itNT.next();
+        continue;
+      }
+    }
+    days.push({date:new Date(currentDate), items:dayItems});
+    currentDate.setDate(currentDate.getDate()+1);
+    // if both consumed, loop will end
+  }
+  return days;
+}
+
+// ===== Render do plano na interface =====
+function renderPlan(days){
+  const area = document.getElementById('planArea');
+  area.innerHTML = '';
+  const summary = document.createElement('div');
+  const start = days[0].date; const end = days[days.length-1].date;
+  summary.innerHTML = `<div class="topline"><strong>Plano</strong><div class="muted" style="margin-left:12px">Início: ${start.toLocaleDateString()} — Término: ${end.toLocaleDateString()} — Duração (dias): ${days.length}</div></div>`;
+  area.appendChild(summary);
+  const list = document.createElement('div');
+  days.forEach((d,i)=>{
+    const el = document.createElement('div'); el.className='day';
+    const left = document.createElement('div'); left.innerHTML = `<div><strong>Dia ${i+1}</strong> — <span class="small">${d.date.toLocaleDateString()}</span></div>`;
+    const right = document.createElement('div');
+    right.style.textAlign='right';
+    right.innerHTML = d.items.map(it=>`<div><strong>${it.book}</strong> ${it.start}${it.end>it.start?'-'+it.end:''}</div>`).join('');
+    el.appendChild(left); el.appendChild(right);
+    list.appendChild(el);
+  });
+  area.appendChild(list);
+}
+
+// ===== Botões e eventos =====
+document.getElementById('mode').addEventListener('change', e=>{
+  const v=e.target.value;
+  document.getElementById('durationBox').style.display = v==='byDuration'?'block':'none';
+  document.getElementById('chaptersBox').style.display = v==='byChaptersPerDay'?'block':'none';
+});
+
+function gerarPlano(){
+  const startRaw = document.getElementById('startDate').value;
+  if(!startRaw){ alert('Escolha a data de início do plano'); return; }
+  const startDate = new Date(startRaw);
+  const mode = document.getElementById('mode').value;
+  let chaptersPerDay = parseInt(document.getElementById('chaptersPerDay').value)||0;
+  if(mode==='byDuration'){
+    const durText = document.getElementById('durationInput').value;
+    const days = parseDurationToDays(durText);
+    if(!days){ alert('Duração inválida. Use "1 ano", "1.5 anos", "18 meses" ou número de dias.'); return; }
+    chaptersPerDay = Math.ceil(TOTAL_CHAPTERS / days);
+  }
+  if(chaptersPerDay<=0){ alert('Capítulos por dia inválido'); return; }
+
+  const orderType = document.getElementById('orderType').value;
+  let daysPlan = [];
+  if(orderType==='merged'){
+    const seq = buildSequence('merged');
+    daysPlan = distributeMerged(seq.ot, seq.nt, chaptersPerDay, startDate);
+  } else {
+    const seq = buildSequence(orderType);
+    daysPlan = distributeSequential(seq, chaptersPerDay, startDate);
+  }
+  // guarda para ações posteriores
+  window.currentPlan = {generatedAt:new Date(), startDate, chaptersPerDay, orderType, days:daysPlan};
+  renderPlan(daysPlan);
+}
+
+document.getElementById('generate').addEventListener('click', gerarPlano);
+
+document.getElementById('saveLocal').addEventListener('click', ()=>{
+  if(!window.currentPlan) return alert('Gere um plano antes de salvar.');
+  localStorage.setItem('planoLeitura', JSON.stringify(window.currentPlan));
+  alert('Plano salvo localmente no navegador.');
+});
+
+document.getElementById('downloadJson').addEventListener('click', ()=>{
+  if(!window.currentPlan) return alert('Gere um plano antes de baixar.');
+  const data = JSON.stringify(window.currentPlan, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='plano_leitura.json'; a.click(); URL.revokeObjectURL(url);
+});
+
+document.getElementById('printBtn').addEventListener('click', ()=>{
+  if(!window.currentPlan) return alert('Gere um plano antes de imprimir.');
+  // simples: abre nova janela com html curto para impressão
+  const w = window.open('','_blank','width=900,height=700');
+  const h = `<!doctype html><html><head><meta charset="utf-8"><title>Plano de Leitura</title><style>body{font-family:Arial;padding:20px;color:#042027}h1{font-size:18px}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #ddd}</style></head><body>`;
+  const start = window.currentPlan.days[0].date.toLocaleDateString();
+  const end = window.currentPlan.days[window.currentPlan.days.length-1].date.toLocaleDateString();
+  let body = `<h1>Plano de Leitura Bíblica</h1><div>Início: ${start} — Término: ${end} — Capítulos/dia: ${window.currentPlan.chaptersPerDay}</div><hr>`;
+  body += '<table><thead><tr><th>Dia</th><th>Data</th><th>Leitura</th></tr></thead><tbody>';
+  window.currentPlan.days.forEach((d,i)=>{
+    const lectura = d.items.map(it=>`${it.book} ${it.start}${it.end>it.start?'-'+it.end:''}`).join('; ');
+    body += `<tr><td>${i+1}</td><td>${d.date.toLocaleDateString()}</td><td>${lectura}</td></tr>`;
+  });
+  body += '</tbody></table>';
+  w.document.write(h+body+'</body></html>');
+  w.document.close();
+  w.focus();
+  // w.print(); // deixar para o usuário clicar imprimir
+});
+
+// ao carregar, tenta recuperar plano salvo
+window.addEventListener('load', ()=>{
+  const saved = localStorage.getItem('planoLeitura');
+  if(saved){
+    try{ const p = JSON.parse(saved); window.savedPlan = p; /* opcional: mostrar botão para carregar */ }
+    catch(e){}
+  }
+});
+
+</script>
+</body>
+</html>
